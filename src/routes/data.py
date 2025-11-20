@@ -1,8 +1,11 @@
 from fastapi import APIRouter, Depends, UploadFile, File, status, HTTPException
 from fastapi.responses import JSONResponse
 from helpers.config import get_settings, Settings
-from controllers import DataController
+from controllers import DataController, ProjectController
 import logging
+from models import ResponseSignal
+import aiofiles
+import os
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -19,7 +22,7 @@ async def upload_data(
     file: UploadFile = File(...),
     app_settings: Settings = Depends(get_settings)
 ):
-    try:
+   
         logger.info(f"Received file upload request for project {project_id}")
         
         # Create an instance of DataController
@@ -38,21 +41,27 @@ async def upload_data(
                     "is_valid": is_valid
                 }
             )
-            
+
+
+        project_dir_path= ProjectController().get_project_path(project_id= project_id)
+        file_path = os.path.join(
+            project_dir_path,
+            file.filename
+        )
+
+        async with aiofiles.open(file_path, "wb") as f:
+            while chunk:= await file.read(app_settings.FILE_DEFAULT_CHUNK_SIZE):
+                await f.write(chunk)
+        return JSONResponse(
+            content={
+                "status": "success",
+                "signal": ResponseSignal.FILE_UPLOAD_SUCCESS.value,
+    }
+        )
+
         # If we get here, the file is valid
         logger.info(f"File {file.filename} uploaded successfully")
-        return {
-            "status": "success",
-            "message": "File uploaded successfully",
-            "filename": file.filename,
-            "content_type": file.content_type,
-            "project_id": project_id
-        }
-        
-    except Exception as e:
-        logger.error(f"Error processing file upload: {str(e)}", exc_info=True)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error processing file: {str(e)}"
-        )
-        
+        return True, "success"
+    
+
+   
