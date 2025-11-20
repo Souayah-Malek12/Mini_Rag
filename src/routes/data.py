@@ -11,6 +11,7 @@ import os
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+
 data_router = APIRouter(
     prefix="/api/v1/data",
     tags=["data"]
@@ -22,15 +23,14 @@ async def upload_data(
     file: UploadFile = File(...),
     app_settings: Settings = Depends(get_settings)
 ):
-   
-        logger.info(f"Received file upload request for project {project_id}")
-        
-        # Create an instance of DataController
+    logger.info(f"Received file upload request for project {project_id}")
+    
+    try:
+        # Create instances of controllers
         data_controller = DataController()
         
-        # Call the instance method
+        # Validate the file
         is_valid, result_signal = data_controller.validate_file(file=file)
-        
         if not is_valid:
             logger.warning(f"File validation failed: {result_signal}")
             return JSONResponse(
@@ -41,27 +41,44 @@ async def upload_data(
                     "is_valid": is_valid
                 }
             )
-
-
-        project_dir_path= ProjectController().get_project_path(project_id= project_id)
-        file_path = data_controller.generate_unique_filename(
-            orig_file_name = file.filename,
-            project_id = project_id
+        
+        # Get project directory and generate unique filename
+        project_dir_path = ProjectController().get_project_path(project_id=project_id)
+        file_path , file_id= data_controller.generate_unique_filepath(
+            orig_file_name=file.filename,
+            project_id=project_id
         )
-
+        
+        # Save the file
         async with aiofiles.open(file_path, "wb") as f:
-            while chunk:= await file.read(app_settings.FILE_DEFAULT_CHUNK_SIZE):
+            while chunk := await file.read(app_settings.FILE_DEFAULT_CHUNK_SIZE):
+                if not chunk:  # End of file
+                    break
                 await f.write(chunk)
+        
+        logger.info(f"File {file.filename} uploaded successfully to {file_path}")
+        
         return JSONResponse(
+            status_code=status.HTTP_200_OK,
             content={
                 "status": "success",
-                "signal": ResponseSignal.FILE_UPLOAD_SUCCESS.value,
-    }
+                "message": "File uploaded successfully",
+                "filename": file.filename,
+                "file_path": file_path,
+                "file_id": file_id,
+                "project_id": project_id
+            }
         )
-
-        # If we get here, the file is valid
-        logger.info(f"File {file.filename} uploaded successfully")
-        return True, "success"
+        
+    except Exception as e:
+        logger.error(f"Error uploading file: {str(e)}", exc_info=True)
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={
+                "status": "error",
+                "message": f"Failed to upload file: {str(e)}"
+            }
+        )
     
 
    
