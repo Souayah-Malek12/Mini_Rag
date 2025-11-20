@@ -6,7 +6,7 @@ import logging
 from models import ResponseSignal
 import aiofiles
 import os
-
+from models.schemes.data import ProcessRequest
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -81,4 +81,11 @@ async def upload_data(
         )
     
 
-   
+@data_router.post("/process/{project_id}")
+async def process_endpoint(project_id : str , process_request:ProcessRequest):
+    file = process_request.file_id
+    logger.info(" uploaded successfully to "+file)
+
+    return file
+
+    
