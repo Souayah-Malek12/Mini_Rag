@@ -1,7 +1,7 @@
 from enum import Enum
 
 class ProcessingEnum(Enum):
-    PDF = "pdf"
-    TEXT = "txt"
+    PDF = ".pdf"
+    TXT = ".txt"
     
     
