@@ -23,7 +23,7 @@ class AssetModel(BaseDataModel):
                 await self.collection.create_index(
                     index["key"],
                     name=index["name"],
-                    unique=index["unique"]
+                    unique=index["unique"] 
                 )
 
     async def create_asset(self, asset: Asset):
